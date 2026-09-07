@@ -181,7 +181,7 @@ function Install-App($item) {
         if (-not (Ensure-Choco)) { return $false }
         choco install $item.Id -y --no-progress
     } else {
-        winget install --id $item.Id --exact --silent --scope machine`
+        winget install --id $item.Id --exact --silent `
             --accept-package-agreements --accept-source-agreements
     }
 
@@ -208,7 +208,7 @@ function Uninstall-App($item) {
         }
         choco uninstall $item.Id -y
     } else {
-        winget uninstall --id $item.Id --exact --silent --scope machine
+        winget uninstall --id $item.Id --exact --silent
     }
 
     if ($LASTEXITCODE -eq 0) {
