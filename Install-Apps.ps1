@@ -34,6 +34,14 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     return
 }
 
+Write-Host "Initializing winget sources..." -ForegroundColor Yellow
+winget source reset --force  2>$null
+winget source update         2>$null
+# Ha a source hiányzik, húzd be a cache-t:
+if ($LASTEXITCODE -ne 0) {
+    try { Add-AppxPackage -Path "https://cdn.winget.microsoft.com/cache/source.msix" } catch {}
+}
+
 # ---------------- Ensure Chocolatey (only when a choco app is selected) ----------------
 function Ensure-Choco {
     if (Get-Command choco -ErrorAction SilentlyContinue) { return $true }
