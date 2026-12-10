@@ -42,7 +42,7 @@ powershell -ExecutionPolicy Bypass -Command "irm https://installer.hpctech.hu | 
 - 👤 **User-scope apps** (Spotify, Discord) are installed as the signed-in user, because their installers refuse admin rights
 - 🏭 **OEM tools**: the tool detects the manufacturer; only the matching HP / Lenovo / Dell tool is offered
 - 🔄 **Összes frissítése**: `winget upgrade --all` + `choco upgrade all`
-- 🗑️ **Eltávolítás**: uninstalls the selected apps, after a confirmation prompt
+- 🗑️ **Eltávolítás**: silently uninstalls the selected apps, after a confirmation prompt. It runs each app's own uninstaller with the right silent switches (MSI, Inno, NSIS, Chromium, Squirrel, Office), and falls back to winget
 - ⚙️ **Rendszerbeállítások** (system settings), with an automatic **restore point** first
 - 🩺 **winget self-repair**: registers, installs or updates winget on fresh PCs
 - 📋 **Napló tab + log file** in `%TEMP%\hpctech-installer_*.log`

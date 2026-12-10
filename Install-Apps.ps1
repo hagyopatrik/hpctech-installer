@@ -347,6 +347,114 @@ function Install-App($item) {
     return [pscustomobject]@{ Name = $item.Name; Status = $status; Via = $via }
 }
 
+# ---- Silent uninstall via the app's own registry entry ----
+# winget only runs an uninstaller silently when the app registers a
+# QuietUninstallString - most do not, so their wizard pops up. We read the
+# Add/Remove Programs entry ourselves and add the right silent switches.
+
+function Get-ArpEntries([string]$Pattern) {
+    if (-not $Pattern) { return @() }
+    $roots = @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    )
+    $found = @()
+    foreach ($root in $roots) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($key in (Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+            $p = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+            if (-not $p -or -not $p.DisplayName) { continue }
+            if ($p.SystemComponent -eq 1 -or $p.ParentKeyName) { continue }
+            if (-not $p.UninstallString -and -not $p.QuietUninstallString) { continue }
+            if ($p.DisplayName -like $Pattern) { $found += $p }
+        }
+    }
+    return $found
+}
+
+function Split-CommandLine([string]$Cmd) {
+    $Cmd = $Cmd.Trim()
+    if ($Cmd.StartsWith('"')) {
+        $end = $Cmd.IndexOf('"', 1)
+        if ($end -gt 0) { return @($Cmd.Substring(1, $end - 1), $Cmd.Substring($end + 1).Trim()) }
+    }
+    $m = [regex]::Match($Cmd, '^(.+?\.exe)(\s+.*)?$', 'IgnoreCase')
+    if ($m.Success) { return @($m.Groups[1].Value, $m.Groups[2].Value.Trim()) }
+    return @($Cmd, '')
+}
+
+# Returns @(exe, args) for a silent uninstall, or $null if the type is unknown.
+function Get-SilentUninstall($entry, [string]$Override) {
+    if ($entry.QuietUninstallString -and -not $Override) { return Split-CommandLine $entry.QuietUninstallString }
+    $cmd = "$($entry.UninstallString)"
+    if (-not $cmd) { return $null }
+
+    if ($cmd -match '(?i)msiexec') {
+        $guid = [regex]::Match($cmd, '\{[0-9A-Fa-f\-]{36}\}').Value
+        if (-not $guid -and $entry.PSChildName -match '^\{[0-9A-Fa-f\-]{36}\}$') { $guid = $entry.PSChildName }
+        if (-not $guid) { return $null }
+        return @("$env:SystemRoot\System32\msiexec.exe", "/x $guid /qn /norestart")
+    }
+
+    $parts = Split-CommandLine $cmd
+    $exe   = $parts[0]
+    $args0 = $parts[1]
+    $name  = [IO.Path]::GetFileName($exe).ToLower()
+    if ($Override) { return @($exe, $Override) }
+
+    # Inno Setup
+    if ($name -match '^unins\d+\.exe$') { return @($exe, "$args0 /VERYSILENT /SUPPRESSMSGBOXES /NORESTART".Trim()) }
+    # Chromium installers (Chrome, Brave, Edge-style)
+    if ($name -eq 'setup.exe' -and $args0 -match '--uninstall') { return @($exe, "$args0 --force-uninstall") }
+    # Squirrel (Discord and similar)
+    if ($name -eq 'update.exe' -and $args0 -match '--uninstall') { return @($exe, "$args0 -s") }
+    # Office Click-to-Run
+    if ($name -eq 'officeclicktorun.exe') { return @($exe, "$args0 DisplayLevel=False") }
+    # Spotify
+    if ($name -eq 'spotify.exe' -or $name -eq 'spotifyuninstall.exe') { return @($exe, "/uninstall /silent") }
+    # WiX burn bundles (Python and others live in the Package Cache)
+    if ($exe -match '(?i)\\Package Cache\\') { return @($exe, "$args0 /quiet /norestart".Trim()) }
+    # NSIS-style uninstallers (VLC, WinRAR, 7-Zip, Steam, Notepad++, TeamViewer, Firefox helper...)
+    if ($name -match '^(uninst|uninstall|uninstaller|helper|au_)[^\\]*\.exe$') { return @($exe, "$args0 /S".Trim()) }
+    return $null
+}
+
+function Wait-ArpGone([string]$Pattern, [int]$Seconds = 90) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline) {
+        if (@(Get-ArpEntries $Pattern).Count -eq 0) { return $true }
+        Start-Sleep -Seconds 2
+    }
+    return $false
+}
+
+# Returns an exit code, or $null when no silent method was found (caller falls back to winget).
+function Invoke-SilentArpUninstall($item) {
+    $pattern = $item.Arp
+    if (-not $pattern) { $pattern = "$($item.Name)*" }
+    $entries = @(Get-ArpEntries $pattern)
+    if ($entries.Count -eq 0) { return $null }
+
+    $plans = @()
+    foreach ($e in $entries) {
+        $plan = Get-SilentUninstall $e $item.UninstallArgs
+        if (-not $plan) { return $null }        # unknown type: let winget try
+        $plans += ,@($e.DisplayName, $plan[0], $plan[1])
+    }
+
+    $code = 0
+    foreach ($p in $plans) {
+        Write-Out "   silent: $($p[0])" 'DarkGray'
+        if ($item.NoAdmin) { $c = Invoke-Unelevated ("`"$($p[1])`" $($p[2])") }
+        else               { $c = Invoke-Native $p[1] @($p[2]) }
+        if ($c -ne 0 -and $code -eq 0) { $code = $c }
+    }
+    # NSIS uninstallers return at once and keep working in the background.
+    if (Wait-ArpGone $pattern) { return 0 }
+    return $code
+}
+
 function Uninstall-App($item) {
     Write-ItemHeader 'Uninstalling' $item
 
@@ -359,10 +467,14 @@ function Uninstall-App($item) {
         $via    = 'choco'
         $status = Get-Status (Invoke-Native $choco @('uninstall', $item.Id, '-y')) 'uninstall'
     } else {
-        $via    = 'winget'
-        $wgArgs = @('uninstall', '--id', $item.Id, '--exact', '--silent') + $script:WingetCommon
-        if ($item.NoAdmin) { $code = Invoke-Unelevated ("winget " + ($wgArgs -join ' ')) }
-        else               { $code = Invoke-Native $script:WingetExe $wgArgs }
+        $via  = 'silent'
+        $code = Invoke-SilentArpUninstall $item
+        if ($null -eq $code -or (Get-Status $code 'uninstall') -notin @('OK', 'Reboot')) {
+            $via    = 'winget'
+            $wgArgs = @('uninstall', '--id', $item.Id, '--exact', '--silent', '--force') + $script:WingetCommon
+            if ($item.NoAdmin) { $code = Invoke-Unelevated ("winget " + ($wgArgs -join ' ')) }
+            else               { $code = Invoke-Native $script:WingetExe $wgArgs }
+        }
         $status = Get-Status $code 'uninstall'
         # Installed through the Chocolatey fallback? Remove it there too.
         if ($status -ne 'OK' -and $item.Choco -and (Test-Path -LiteralPath (Join-Path $env:ProgramData "chocolatey\lib\$($item.Choco)"))) {
@@ -652,6 +764,8 @@ function Get-Catalog {
                 Choco    = $app.choco
                 NoAdmin  = [bool]$app.noAdmin
                 Oem      = $app.oem
+                Arp      = $app.arp
+                UninstallArgs = $app.uninstallArgs
                 Category = "$($cat.name)"
             })
         }
