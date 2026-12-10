@@ -151,4 +151,4 @@ Keep `Install-Apps.ps1` **pure ASCII**: Windows PowerShell 5.1 misreads UTF-8 fi
 
 ## 📄 License
 
-MIT: free to use, modify and share for personal or internal IT purposes.
+[MIT](LICENSE)
