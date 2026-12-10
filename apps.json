@@ -1,0 +1,87 @@
+{
+  "_help": "id = winget id | choco = Chocolatey fallback id | source = 'choco' to use Chocolatey only | noAdmin = installer refuses admin, runs as the signed-in user | oem = only on PCs from this manufacturer (HP, Lenovo, Dell)",
+  "defaultPack": [
+    "Google.Chrome",
+    "Mozilla.Firefox",
+    "Brave.Brave",
+    "RARLab.WinRAR",
+    "VideoLAN.VLC",
+    "TeamViewer.TeamViewer",
+    "AnyDesk.AnyDesk",
+    "Microsoft.Office",
+    "Adobe.Acrobat.Reader.64-bit",
+    "IObit.DriverBooster"
+  ],
+  "categories": [
+    {
+      "name": "B\u00f6ng\u00e9sz\u0151k",
+      "apps": [
+        {"name": "Google Chrome", "id": "Google.Chrome", "choco": "googlechrome"},
+        {"name": "Mozilla Firefox", "id": "Mozilla.Firefox", "choco": "firefox"},
+        {"name": "Brave Browser", "id": "Brave.Brave", "choco": "brave"}
+      ]
+    },
+    {
+      "name": "T\u00f6m\u00f6r\u00edt\u00e9s",
+      "apps": [
+        {"name": "7-Zip", "id": "7zip.7zip", "choco": "7zip"},
+        {"name": "WinRAR", "id": "RARLab.WinRAR", "choco": "winrar"}
+      ]
+    },
+    {
+      "name": "M\u00e9dia",
+      "apps": [
+        {"name": "VLC Media Player", "id": "VideoLAN.VLC", "choco": "vlc"},
+        {"name": "Spotify", "id": "Spotify.Spotify", "noAdmin": true}
+      ]
+    },
+    {
+      "name": "Fejleszt\u00e9s",
+      "apps": [
+        {"name": "Visual Studio Code", "id": "Microsoft.VisualStudioCode", "choco": "vscode"},
+        {"name": "Python 3", "id": "Python.Python.3.13", "choco": "python313"},
+        {"name": "Notepad++", "id": "Notepad++.Notepad++", "choco": "notepadplusplus"}
+      ]
+    },
+    {
+      "name": "J\u00e1t\u00e9k \u00e9s torrent",
+      "apps": [
+        {"name": "Steam", "id": "Valve.Steam", "choco": "steam"},
+        {"name": "qBittorrent", "id": "qBittorrent.qBittorrent", "choco": "qbittorrent"}
+      ]
+    },
+    {
+      "name": "Kommunik\u00e1ci\u00f3 \u00e9s t\u00e1vseg\u00edts\u00e9g",
+      "apps": [
+        {"name": "Discord", "id": "Discord.Discord", "choco": "discord", "noAdmin": true},
+        {"name": "Microsoft Teams", "id": "Microsoft.Teams", "choco": "microsoft-teams-new-bootstrapper"},
+        {"name": "TeamViewer", "id": "TeamViewer.TeamViewer", "choco": "teamviewer"},
+        {"name": "AnyDesk", "id": "AnyDesk.AnyDesk", "choco": "anydesk"}
+      ]
+    },
+    {
+      "name": "Iroda \u00e9s dokumentumok",
+      "apps": [
+        {"name": "Microsoft 365 (Office)", "id": "Microsoft.Office", "choco": "office365business"},
+        {"name": "Adobe Acrobat Reader", "id": "Adobe.Acrobat.Reader.64-bit", "choco": "adobereader"}
+      ]
+    },
+    {
+      "name": "Gy\u00e1rt\u00f3i seg\u00e9dprogramok",
+      "apps": [
+        {"name": "HP Support Assistant", "id": "HP.SupportAssistant", "choco": "hpsupportassistant", "oem": "HP"},
+        {"name": "Lenovo System Update", "id": "Lenovo.SystemUpdate", "choco": "lenovo-thinkvantage-system-update", "oem": "Lenovo"},
+        {"name": "Dell Command Update", "id": "Dell.CommandUpdate", "choco": "dellcommandupdate", "oem": "Dell"}
+      ]
+    },
+    {
+      "name": "Rendszer \u00e9s diagnosztika",
+      "apps": [
+        {"name": "AIDA64 Extreme", "id": "FinalWire.AIDA64.Extreme", "choco": "aida64-extreme"},
+        {"name": "HWiNFO", "id": "REALiX.HWiNFO", "choco": "hwinfo"},
+        {"name": "CrystalDiskMark", "id": "CrystalDewWorld.CrystalDiskMark", "choco": "crystaldiskmark"},
+        {"name": "Driver Booster", "id": "IObit.DriverBooster", "choco": "driverbooster"}
+      ]
+    }
+  ]
+}
